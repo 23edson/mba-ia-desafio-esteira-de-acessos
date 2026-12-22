@@ -372,6 +372,22 @@ def consumir_pendencia(
     return tipo, resposta_validada
 
 
+def obter_pendencia_para_resposta(
+    db_path: str | Path, pedido_id: str, pendencia_id: str
+) -> TipoPendencia:
+    """Valida existência do pedido (`404`) e pendência aberta (`409`) retornando seu tipo."""
+    with _transacao(db_path, escrita=False) as conn:
+        if conn.execute("SELECT 1 FROM pedidos WHERE id = ?", (pedido_id,)).fetchone() is None:
+            raise PedidoNaoEncontradoError(pedido_id)
+        pend_row = conn.execute(
+            "SELECT tipo, status FROM pendencias WHERE id = ? AND pedido_id = ?",
+            (pendencia_id, pedido_id),
+        ).fetchone()
+        if pend_row is None or pend_row["status"] != "aberta":
+            raise PendenciaConflitoError(pendencia_id)
+        return pend_row["tipo"]
+
+
 def reabrir_pendencia(db_path: str | Path, pedido_id: str, pendencia_id: str) -> None:
     """Reabre pendência consumida quando chamada pós-consumo de `dado_faltante` falha."""
     with _transacao(db_path, escrita=True) as conn:

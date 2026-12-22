@@ -56,13 +56,13 @@
         "F01",
         "F02"
       ],
-      "status": "pending",
-      "cycles": 0,
+      "status": "done",
+      "cycles": 1,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-22T20:19:40Z",
-      "completed_at": null
+      "report_path": "docs/F03-workflow-admissao-api/evals/eval-20261222T225319Z-69e6e35.md",
+      "started_at": "2026-12-22T22:38:00Z",
+      "updated_at": "2026-12-22T22:53:19Z",
+      "completed_at": "2026-12-22T22:53:19Z"
     },
     "F04": {
       "name": "Aprovação Humana Sensível (RequestInput), Restart e Controle 409/422",

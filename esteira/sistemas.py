@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import random
 import time
+from collections.abc import Callable
+from contextvars import ContextVar, Token
 from pathlib import Path
 from typing import Any, Literal, Self
 from urllib.parse import quote
@@ -589,3 +591,103 @@ class ClienteSistemas:
             confirmados=confirmados,
             erros=erros,
         )
+
+
+ClienteSistemasFactory = Callable[[Config], ClienteSistemas]
+_CLIENTE_FACTORY_VAR: ContextVar[ClienteSistemasFactory | None] = ContextVar(
+    "esteira_cliente_sistemas_factory", default=None
+)
+
+
+def definir_cliente_sistemas_factory(
+    factory: ClienteSistemasFactory | None,
+) -> Token[ClienteSistemasFactory | None]:
+    """Permite injetar fábrica de `ClienteSistemas` (ex.: `MockTransport`) no contexto async."""
+    return _CLIENTE_FACTORY_VAR.set(factory)
+
+
+def resetar_cliente_sistemas_factory(token: Token[ClienteSistemasFactory | None]) -> None:
+    """Restaura a fábrica de `ClienteSistemas` anterior do `ContextVar`."""
+    _CLIENTE_FACTORY_VAR.reset(token)
+
+
+def config_de_state(state: dict[str, Any], *, fallback: Config | None = None) -> Config:
+    """Reconstrói `Config` a partir do dicionário serializado em `ctx.state`."""
+    base = fallback or carregar_config()
+    raw = state.get("config")
+    if not isinstance(raw, dict):
+        return base
+    return Config(
+        google_api_key=base.google_api_key,
+        gemini_model=base.gemini_model,
+        nimbus_sistemas_url=str(raw.get("nimbus_sistemas_url", base.nimbus_sistemas_url)),
+        nimbus_diretorio_mcp_url=base.nimbus_diretorio_mcp_url,
+        nimbus_http_read_timeout_s=float(
+            raw.get("nimbus_http_read_timeout_s", base.nimbus_http_read_timeout_s)
+        ),
+        nimbus_retry_deadline_s=float(
+            raw.get("nimbus_retry_deadline_s", base.nimbus_retry_deadline_s)
+        ),
+        api_host=base.api_host,
+        api_port=base.api_port,
+        esteira_db_path=Path(raw.get("esteira_db_path", base.esteira_db_path)),
+        adk_session_db_path=Path(raw.get("adk_session_db_path", base.adk_session_db_path)),
+    )
+
+
+async def executar_provisionamento_sistema(
+    state: dict[str, Any],
+    sistema: NomeSistema,
+    *,
+    sensivel: bool = False,
+) -> dict[str, Any]:
+    """Executa um ramo de provisionamento sem propagar exceções ao grafo `Workflow`."""
+    pedido_id = str(state["pedido_id"])
+    email = str(state["email"])
+    plano = state.get("plano", {})
+    bloco = plano.get("sensiveis" if sensivel else "nao_sensiveis", {})
+    cfg = config_de_state(state)
+    factory = _CLIENTE_FACTORY_VAR.get()
+
+    try:
+        async with (factory(cfg) if factory is not None else ClienteSistemas(cfg)) as cli:
+            if sistema == "email":
+                res = (
+                    await cli.provisionar_email(pedido_id, email)
+                    if bloco.get("email")
+                    else ResultadoSistema(ok=True, sistema="email")
+                )
+            elif sistema == "github":
+                times = list(bloco.get("times_github", []))
+                res = (
+                    await cli.provisionar_github(pedido_id, email, times)
+                    if times
+                    else ResultadoSistema(ok=True, sistema="github")
+                )
+            elif sistema == "chat":
+                canais = list(bloco.get("canais", []))
+                res = (
+                    await cli.provisionar_chat(pedido_id, email, canais)
+                    if canais
+                    else ResultadoSistema(ok=True, sistema="chat")
+                )
+            else:
+                papeis = list(bloco.get("papeis_nuvem", []))
+                res = (
+                    await cli.provisionar_nuvem(pedido_id, email, papeis)
+                    if papeis
+                    else ResultadoSistema(ok=True, sistema="nuvem")
+                )
+        return {
+            "ok": res.ok,
+            "sistema": res.sistema,
+            "criados": res.confirmados,
+            "erros": res.erros,
+        }
+    except Exception as exc:  # noqa: BLE001 - ramo paralelo jamais aborta irmãos em voo
+        return {
+            "ok": False,
+            "sistema": sistema,
+            "criados": [],
+            "erros": [str(exc)],
+        }
