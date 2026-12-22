@@ -14,7 +14,7 @@ PROTECTED_DIRS = ("dados", "nimbus", "testes")
 SCAN_PY_DIRS = ("esteira", "tests", "scripts")
 ADK_PIN_RE = re.compile(r"^google-adk==2\.(\d+)\.(\d+)$")
 API_KEY_RE = re.compile(r"AIza[0-9A-Za-z_-]{35}")
-GOOGLE_API_KEY_ASSIGN_RE = re.compile(r"""GOOGLE_API_KEY\s*=\s*["']?([^\s"'`#]+)""")
+GOOGLE_API_KEY_ASSIGN_RE = re.compile(r"""GOOGLE_API_KEY\s*=\s*["']?([^\s"'`#\\]+)""")
 KNOWN_PLACEHOLDERS = {"sua_chave", "your_api_key", "placeholder", "example", "..."}
 MANDATORY_EVAL_HEADERS = (
     "**Date:**",

@@ -106,9 +106,10 @@ def test_guard_adk_pin_exige_igualdade_serie_2_min_2_2(tmp_path: Path) -> None:
 def test_guard_segredos_detecta_env_rastreado_e_chave_em_arquivo(tmp_path: Path) -> None:
     repo, _ = _init_synthetic_repo(tmp_path)
 
-    # Placeholders em docs passam
+    # Placeholders em docs e literal Python com \n passam
     (repo / "README.md").write_text("Use GOOGLE_API_KEY=sua_chave no .env\n", encoding="utf-8")
-    _git(repo, "add", "README.md")
+    (repo / "tests" / "ok_env_str.py").write_text('CFG = "GOOGLE_API_KEY=\\n"\n', encoding="utf-8")
+    _git(repo, "add", "README.md", "tests/ok_env_str.py")
     _git(repo, "commit", "-m", "docs placeholder")
     assert guards_main(["--root", str(repo), "--check", "pin-secrets"]) == 0
 
