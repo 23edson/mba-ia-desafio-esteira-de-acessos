@@ -38,7 +38,7 @@ Decidimos adotar persistência local em dois arquivos SQLite em `var/` (parametr
 
 **Tratamento de falha após o consumo da pendência e fechamento em `falhou`:**
 - Se a retomada do `Workflow` falhar após consumir uma pendência de **`aprovacao`**, a aplicação **não** deixa o pedido preso em `aguardando_resposta`: grava o erro na trilha, marca `pedidos.situacao = 'falhou'` e devolve `pendencia = null`.
-- Se a nova chamada ao modelo/MCP falhar após consumir uma pendência de **`dado_faltante`**, como nenhum sistema externo recebeu escrita ainda, a aplicação registra a falha na trilha e **reabre a pendência** (`status = 'aberta'`, limpando `resposta_json` e `respondido_em`), mantendo `situacao = 'aguardando_resposta'` para nova tentativa do RH.
+- Se a nova chamada ao modelo/MCP falhar após consumir uma pendência de **`dado_faltante`**, como nenhum sistema externo recebeu escrita ainda, a aplicação registra a falha na trilha, **reabre a pendência** (`status = 'aberta'`, limpando `resposta_json` e `respondido_em`), mantém `situacao = 'aguardando_resposta'` e devolve HTTP `503` para nova tentativa do RH (conforme [ADR-004](./ADR-004-trilha-auditoria-hibrida-e-resiliencia-modelo.md)).
 - Sempre que um pedido transiciona para `situacao = 'falhou'` (conforme [ADR-002](./ADR-002-idempotencia-estrita-e-retentativa-quatro-sistemas.md)), a mesma transação SQLite encerra qualquer pendência aberta daquele pedido (`status = 'cancelada'`), impedindo que uma resposta tardia do gestor seja aceita.
 
 ## Alternativas consideradas
