@@ -1,0 +1,9 @@
+description = "Generate spec.md, plan.md, and contract.md for a feature or wave using the spec-writer skill."
+prompt = """
+Load and follow the `spec-writer` skill (`.agents/skills/spec-writer/SKILL.md`) and its references.
+MANDATORY: Read `AGENTS.md` and all accepted ADRs in `docs/decisions/ADR-*.md` (`Status: Aceito`) before drafting `spec.md`, `plan.md`, and `contract.md` — accepted ADRs are binding architectural constraints.
+Write outputs under `docs/F<ID>-<kebab-name>/`.
+Honor RTK + Ponytail rules from `AGENTS.md`.
+
+User arguments: {{args}}
+"""

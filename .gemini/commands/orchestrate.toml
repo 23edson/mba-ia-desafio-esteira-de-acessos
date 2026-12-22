@@ -1,0 +1,8 @@
+description = "Orchestrate implement-feature -> isolated evaluator -> fix-runner loop and PR creation."
+prompt = """
+Load and follow the `implement-and-evaluate` skill (`.agents/skills/implement-and-evaluate/SKILL.md`) and its references.
+Ensure `evaluator` ALWAYS runs in a fresh isolated subagent or headless `gemini -p` session with empty context.
+Honor RTK + Ponytail rules from `AGENTS.md`.
+
+User arguments: {{args}}
+"""

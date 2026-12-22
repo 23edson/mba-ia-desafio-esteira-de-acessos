@@ -1,0 +1,8 @@
+description = "Run 2-stage technical research (with mandatory user approval) and generate a validated ADR in docs/decisions/."
+prompt = """
+Load and follow the `decision-research` skill (`.agents/skills/decision-research/SKILL.md`).
+CRITICAL: Always stop after Etapa 1 (research + alternatives + recommendation) and wait for explicit user approval before writing any file in `docs/decisions/`.
+Honor RTK + Ponytail rules and base repository constraints (`dados/`, `nimbus/`, `testes/` untouched; no `import nimbus`; MCP-only directory) from `AGENTS.md`.
+
+Topic / arguments: {{args}}
+"""
