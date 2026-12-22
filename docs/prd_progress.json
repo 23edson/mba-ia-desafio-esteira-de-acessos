@@ -8,12 +8,12 @@
       "priority": 1,
       "wave": 0,
       "dependencies": [],
-      "status": "implemented",
+      "status": "fail",
       "cycles": 0,
-      "failure_reason": null,
-      "report_path": null,
+      "failure_reason": "Quality gate ./scripts/gates.sh failed at scripts/check_guards.py --check all: [pin-secrets] false positive on tests/test_f00_guards.py (GOOGLE_API_KEY=\\n matched as non-placeholder)",
+      "report_path": "docs/F00-harness-fundacao/evals/eval-20261222T205903Z-3c3eea7.md",
       "started_at": "2026-12-22T20:46:01Z",
-      "updated_at": "2026-12-22T20:53:19Z",
+      "updated_at": "2026-12-22T20:59:03Z",
       "completed_at": null
     },
     "F01": {
