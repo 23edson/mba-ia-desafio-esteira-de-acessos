@@ -1,0 +1,11 @@
+description = "Generate Nimbus Esteira de Acessos PRD (9 sections, R01-R08 / G1-G5, waves) and docs/prd_progress.json using the prd-writer skill."
+prompt = """
+Load and follow the `prd-writer` skill (`.agents/skills/prd-writer/SKILL.md`).
+Context:
+- MANDATORY: Read `AGENTS.md` and all accepted ADRs in `docs/decisions/ADR-*.md` (`Status: Aceito`) before designing features, Consumes/Provides, waves, or acceptance criteria — every accepted ADR is a binding constraint.
+- Save PRD to `docs/PRD.md` and progress file to `docs/prd_progress.json`.
+- If no brief path is supplied in arguments, check `../descricao.md` or `README.md` if it still holds the challenge brief.
+- Honor RTK + Ponytail rules from `AGENTS.md`.
+
+User arguments: {{args}}
+"""

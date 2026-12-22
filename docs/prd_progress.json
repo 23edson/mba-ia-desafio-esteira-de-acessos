@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "prd_path": "docs/PRD.md",
+  "generated_at": "2026-12-22T20:19:40Z",
+  "features": {
+    "F00": {
+      "name": "Harness, Pin ADK 2.2.0, SQLite Completo e Guards Mecânicos",
+      "priority": 1,
+      "wave": 0,
+      "dependencies": [],
+      "status": "done",
+      "cycles": 1,
+      "failure_reason": null,
+      "report_path": "docs/F00-harness-fundacao/evals/eval-20261222T211113Z-9bafa66.md",
+      "started_at": "2026-12-22T20:46:01Z",
+      "updated_at": "2026-12-22T21:11:13Z",
+      "completed_at": "2026-12-22T21:11:13Z"
+    },
+    "F01": {
+      "name": "Motor Determinístico de Política e Clientes HTTP Idempotentes",
+      "priority": 1,
+      "wave": 1,
+      "dependencies": [
+        "F00"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-22T20:19:40Z",
+      "completed_at": null
+    },
+    "F02": {
+      "name": "Cliente MCP do Diretório, Agente Extrator e Clarificação do RH",
+      "priority": 1,
+      "wave": 2,
+      "dependencies": [
+        "F00",
+        "F01"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-22T20:19:40Z",
+      "completed_at": null
+    },
+    "F03": {
+      "name": "Workflow ADK de Admissão Paralela, Falha Não Abortante e Rotas de Pedidos",
+      "priority": 1,
+      "wave": 3,
+      "dependencies": [
+        "F00",
+        "F01",
+        "F02"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-22T20:19:40Z",
+      "completed_at": null
+    },
+    "F04": {
+      "name": "Aprovação Humana Sensível (RequestInput), Restart e Controle 409/422",
+      "priority": 1,
+      "wave": 4,
+      "dependencies": [
+        "F03"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-22T20:19:40Z",
+      "completed_at": null
+    },
+    "F05": {
+      "name": "Desligamento Paralelo sem Sobra",
+      "priority": 1,
+      "wave": 4,
+      "dependencies": [
+        "F03"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-22T20:19:40Z",
+      "completed_at": null
+    },
+    "F06": {
+      "name": "Plugin ADK de Auditoria, Rota /trilha Consolidada e Bateria E2E (Passos 1–12)",
+      "priority": 1,
+      "wave": 5,
+      "dependencies": [
+        "F02",
+        "F03",
+        "F04",
+        "F05"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-22T20:19:40Z",
+      "completed_at": null
+    }
+  }
+}

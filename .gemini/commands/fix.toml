@@ -1,0 +1,7 @@
+description = "Run a targeted corrective pass from a failing eval-report or resolve PR merge conflicts using fix-runner."
+prompt = """
+Load and follow the `fix-runner` skill (`.agents/skills/fix-runner/SKILL.md`).
+Honor RTK + Ponytail rules from `AGENTS.md`.
+
+User arguments: {{args}}
+"""

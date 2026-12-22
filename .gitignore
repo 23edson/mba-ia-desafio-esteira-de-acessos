@@ -1,4 +1,13 @@
 .env
+.env.*
+!.env.example
 .venv/
 __pycache__/
+*.py[cod]
 var/
+.adk/
+.runtime/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.orchestrate.lock

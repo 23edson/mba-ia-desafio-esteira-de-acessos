@@ -1,0 +1,7 @@
+description = "Implement a feature phase-by-phase from spec.md, plan.md, and contract.md using implement-feature."
+prompt = """
+Load and follow the `implement-feature` skill (`.agents/skills/implement-feature/SKILL.md`).
+Honor RTK + Ponytail rules and base repository constraints (`dados/`, `nimbus/`, `testes/` untouched; no `import nimbus`; MCP-only directory) from `AGENTS.md`. Work on the current branch/worktree.
+
+User arguments: {{args}}
+"""
