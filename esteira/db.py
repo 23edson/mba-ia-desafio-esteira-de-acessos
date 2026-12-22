@@ -455,3 +455,34 @@ def listar_trilha(db_path: str | Path, pedido_id: str) -> list[ItemTrilha] | Non
         )
         for row in rows
     ]
+
+
+def listar_mensagens_rh(db_path: str | Path, pedido_id: str) -> list[str]:
+    """Reconstrói o histórico cronológico de mensagens do RH para o pedido."""
+    with _transacao(db_path, escrita=False) as conn:
+        pedido_row = conn.execute(
+            "SELECT texto_original FROM pedidos WHERE id = ?", (pedido_id,)
+        ).fetchone()
+        if pedido_row is None:
+            raise PedidoNaoEncontradoError(pedido_id)
+        resp_rows = conn.execute(
+            """
+            SELECT resposta_json
+              FROM pendencias
+             WHERE pedido_id = ?
+               AND tipo = 'dado_faltante'
+               AND status = 'respondida'
+             ORDER BY respondido_em ASC, rowid ASC
+            """,
+            (pedido_id,),
+        ).fetchall()
+
+    mensagens = [str(pedido_row["texto_original"])]
+    for row in resp_rows:
+        if not row["resposta_json"]:
+            continue
+        dados = json.loads(row["resposta_json"])
+        texto = dados.get("texto")
+        if isinstance(texto, str) and texto.strip():
+            mensagens.append(texto)
+    return mensagens
