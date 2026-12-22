@@ -17,7 +17,7 @@ O contrato HTTP (`R08`) e a garantia `G2` (`R04`) exigem que pedidos, pendência
 
 ## Decisão
 
-Decidimos adotar persistência local em dois arquivos SQLite em `var/` (parametrizados em `.env.example:21-22`): `var/adk_sessions.db` gerenciado pelo `SqliteSessionService` nativo do `google-adk==2.2.0` para checkpoints e retomada de `Workflow`, e `var/esteira.db` em modo `WAL` gerenciado por `esteira/db.py` (proposto, usando `sqlite3` da biblioteca padrão) com as tabelas `pedidos`, `pendencias` e `trilha` e consumo atômico de pendência via `UPDATE ... WHERE id = ? AND pedido_id = ? AND status = 'aberta'` retornando HTTP `409` quando `rowcount == 0` (atendendo `R04`, `R08` e `G2`).
+Decidimos adotar persistência local em dois arquivos SQLite em `var/` (parametrizados em `.env.example:21-22`): `var/adk_sessions.db` gerenciado pelo `SqliteSessionService` nativo do `google-adk==2.2.0` para checkpoints e retomada de `Workflow`, e `var/esteira.db` em modo `WAL` gerenciado por `esteira/db.py` (proposto, usando `sqlite3` da biblioteca padrão) com as tabelas `pedidos`, `pendencias` (status `aberta` | `respondida` | `cancelada`) e `trilha`, e consumo atômico de pendência via `UPDATE ... WHERE id = ? AND pedido_id = ? AND status = 'aberta'` retornando HTTP `409` quando `rowcount == 0` (atendendo `R04`, `R08` e `G2`). Quando um pedido transiciona para `situacao = 'falhou'` (conforme [ADR-002](./ADR-002-idempotencia-estrita-e-retentativa-quatro-sistemas.md)), a mesma transação garante que nenhuma linha daquele pedido em `pendencias` permaneça `aberta` (marcando eventual pendência aberta como `cancelada`), impedindo que uma resposta tardia do gestor seja aceita.
 
 ## Alternativas consideradas
 

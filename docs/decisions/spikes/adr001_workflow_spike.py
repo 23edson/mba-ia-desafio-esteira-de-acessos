@@ -14,10 +14,11 @@ Comprova empiricamente os cinco comportamentos estruturais do grafo Workflow:
    join_final único -> concluir_pedido, sem executar nós sensíveis e sem JoinNode órfão.
 4. desligamento:
    4 revogações paralelas -> join_desligamento -> concluir_pedido, sem aprovação de gestor.
-5. falha_ramo_base (esgotamento do deadline da ADR-002):
-   exceção em ramo base cancela tarefas irmãs, não dispara join_base nem join_final
-   e propaga erro no Runner mesmo com adk_request_input já gravado na sessão ADK,
-   comprovando que a aplicação deve marcar situacao='falhou' e pendencia=None.
+5. falha_ramo_base (esgotamento do deadline da ADR-002 sem abortar irmãos):
+   ramo base captura erro terminal e devolve ok=False em vez de lançar exceção;
+   os demais ramos irmãos concluem normalmente, join_base dispara e
+   registrar_base_parcial sinaliza situacao_parcial='falhou' (com interrupt residual
+   na sessão ADK, que a aplicação ignora e nunca mantém aberta em SQLite).
 """
 from __future__ import annotations
 
@@ -90,7 +91,7 @@ async def prov_email(ctx: Context):
     EXEC_LOG.append("prov_email_start")
     await asyncio.sleep(0.10)
     EXEC_LOG.append("prov_email_end")
-    return {"criados": ["email:tiago.prado@nimbus.dev"]}
+    return {"ok": True, "criados": ["email:tiago.prado@nimbus.dev"]}
 
 
 @node
@@ -98,7 +99,7 @@ async def prov_github_ns(ctx: Context):
     EXEC_LOG.append("prov_github_ns_start")
     await asyncio.sleep(0.10)
     EXEC_LOG.append("prov_github_ns_end")
-    return {"criados": ["github:plataforma"]}
+    return {"ok": True, "criados": ["github:plataforma"]}
 
 
 @node
@@ -106,11 +107,11 @@ async def prov_chat(ctx: Context):
     EXEC_LOG.append("prov_chat_start")
     await asyncio.sleep(0.04)
     if FALHAR_CHAT_BASE:
-        EXEC_LOG.append("prov_chat_failed")
-        raise RuntimeError("chat indisponivel apos deadline de retentativa")
+        EXEC_LOG.append("prov_chat_end_error")
+        return {"ok": False, "criados": [], "erro": "chat indisponivel apos deadline de retentativa"}
     await asyncio.sleep(0.06)
     EXEC_LOG.append("prov_chat_end")
-    return {"criados": ["chat:geral", "chat:avisos", "chat:plataforma"]}
+    return {"ok": True, "criados": ["chat:geral", "chat:avisos", "chat:plataforma"]}
 
 
 @node
@@ -118,7 +119,7 @@ async def prov_nuvem_ns(ctx: Context):
     EXEC_LOG.append("prov_nuvem_ns_start")
     await asyncio.sleep(0.10)
     EXEC_LOG.append("prov_nuvem_ns_end")
-    return {"criados": ["nuvem:leitura-basica", "nuvem:infra-leitura", "nuvem:deploy-homolog"]}
+    return {"ok": True, "criados": ["nuvem:leitura-basica", "nuvem:infra-leitura", "nuvem:deploy-homolog"]}
 
 
 join_base = JoinNode(name="join_base")
@@ -128,9 +129,16 @@ join_base = JoinNode(name="join_base")
 async def registrar_base_parcial(ctx: Context, node_input: dict):
     EXEC_LOG.append(f"registrar_base_parcial:{sorted(node_input.keys())}")
     criados: list[str] = []
+    erros: list[str] = []
     for k in sorted(node_input.keys()):
-        criados.extend(node_input[k].get("criados", []))
-    return {"situacao_parcial": "aguardando_resposta", "criados_base": criados}
+        item = node_input[k]
+        criados.extend(item.get("criados", []))
+        if not item.get("ok", True):
+            erros.append(f"{k}: {item.get('erro', 'erro')}")
+    if erros:
+        EXEC_LOG.append(f"registrar_base_parcial_falhou:{erros}")
+        return {"ok": False, "situacao_parcial": "falhou", "criados_base": criados, "erros": erros}
+    return {"ok": True, "situacao_parcial": "aguardando_resposta", "criados_base": criados, "erros": []}
 
 
 @node
@@ -412,22 +420,22 @@ async def scenario_falha_ramo_base() -> None:
         runner, ss = build_runner(db_path)
         sess = await ss.create_session(app_name=runner.app_name, user_id="rh", session_id="ped-fail")
         msg = types.Content(role="user", parts=[types.Part.from_text(text="iniciar")])
-        erro_capturado: str | None = None
-        try:
-            async for _ in runner.run_async(session_id=sess.id, user_id="rh", new_message=msg):
-                pass
-        except RuntimeError as exc:
-            erro_capturado = str(exc)
+        async for _ in runner.run_async(session_id=sess.id, user_id="rh", new_message=msg):
+            pass
 
         sess_fail = await ss.get_session(app_name=runner.app_name, user_id="rh", session_id="ped-fail")
         int_residual = find_pending_interrupt(sess_fail)
-        assert erro_capturado == "chat indisponivel apos deadline de retentativa"
         assert int_residual is not None
-        assert not any(x.startswith("registrar_base_parcial:") for x in EXEC_LOG), EXEC_LOG
+        # Todos os 3 irmaos saudaveis concluiram sem cancelamento no meio de escrita
+        for irmao in ("prov_email_end", "prov_github_ns_end", "prov_nuvem_ns_end"):
+            assert irmao in EXEC_LOG, f"Irmao {irmao} nao concluiu: {EXEC_LOG}"
+        assert "prov_chat_end_error" in EXEC_LOG, EXEC_LOG
+        assert any(x.startswith("registrar_base_parcial_falhou:") for x in EXEC_LOG), EXEC_LOG
         assert not any(x.startswith("concluir_pedido:") for x in EXEC_LOG), EXEC_LOG
         print(
-            "OK [5/5] falha_ramo_base: excecao propaga no Runner, join_base/join_final nao disparam "
-            f"e interrupt_residual_sessao={int_residual is not None}"
+            "OK [5/5] falha_ramo_base: irmaos concluiram, join_base disparou, "
+            "registrar_base_parcial sinalizou falhou e "
+            f"interrupt_residual_sessao={int_residual is not None}"
         )
 
 
