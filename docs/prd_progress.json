@@ -39,13 +39,13 @@
         "F00",
         "F01"
       ],
-      "status": "pending",
-      "cycles": 0,
+      "status": "done",
+      "cycles": 1,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-22T20:19:40Z",
-      "completed_at": null
+      "report_path": "docs/F02-agente-mcp-rh/evals/eval-20261222T222945Z-e4891b7.md",
+      "started_at": "2026-12-22T22:16:45Z",
+      "updated_at": "2026-12-22T22:29:45Z",
+      "completed_at": "2026-12-22T22:29:45Z"
     },
     "F03": {
       "name": "Workflow ADK de Admissão Paralela, Falha Não Abortante e Rotas de Pedidos",
