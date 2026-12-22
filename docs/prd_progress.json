@@ -52,6 +52,7 @@
       "priority": 1,
       "wave": 3,
       "dependencies": [
+        "F00",
         "F01",
         "F02"
       ],

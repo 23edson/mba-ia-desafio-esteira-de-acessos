@@ -66,7 +66,7 @@ No processo manual da Nimbus, admissões e desligamentos são lentos, sujeitos a
   - Skeleton FastAPI `esteira/api.py` com `GET /health` (`200 {"status": "ok"}`) e `GET /pedidos/{pedido_id}` / `GET /pedidos/{pedido_id}/trilha` (`404` quando inexistente) (usado por F03, F06).
   - Scripts `scripts/up.sh`, `scripts/down.sh`, `scripts/gates.sh`, `scripts/check_guards.py`, `scripts/e2e-evaluator-flow.sh` e `scripts/e2e/steps/00-health.sh` (usados por todas as waves).
 - **Capabilities**:
-  - Fiscalizar mecanicamente as fronteiras de `ADR-005`: (1) `git diff 9acdff9` + `git status --porcelain` vazios em `dados/`, `nimbus/`, `testes/`; (2) análise AST em `.py` de `esteira/`, `tests/` e `scripts/` barrando `import`/`from`/`importlib.import_module`/`__import__` de `nimbus` e leitura literal de `diretorio.json` (fixtures de teste geradas em `tmp_path`); (3) regex `^google-adk==2\.(\d+)\.(\d+)$` com `X >= 2` em `pyproject.toml`, `.env` fora do Git e scan de chaves (`AIza...`, `GOOGLE_API_KEY=` preenchida) em **todo** `git ls-files`; (4) relatórios `docs/*/evals/eval-*.md` imutáveis (1 commit, sem modificação não commitada, SHA alcançável via merge commit, cabeçalhos e blocos `**Evidence**` do template `docs/_templates/eval-report.md`).
+  - Fiscalizar mecanicamente as fronteiras de `ADR-005`: (1) `git diff 9acdff9` + `git status --porcelain` vazios em `dados/`, `nimbus/`, `testes/`; (2) análise AST em `.py` de `esteira/`, `tests/` e `scripts/` barrando `import`/`from`/`importlib.import_module`/`__import__` de `nimbus` e leitura literal de `diretorio.json` (fixtures de teste geradas em `tmp_path`); (3) regex `^google-adk==2\.(\d+)\.(\d+)$` com `X >= 2` em `pyproject.toml`, `.env` fora do Git e scan de chaves em **todo** `git ls-files` exigindo formato completo (ex.: `AIza[0-9A-Za-z_-]{35}`, conferindo se o prefixo real da chave usada difere), aceitando placeholders conhecidos (`sua_chave`, `your_api_key`, `<...>`, vazio, `placeholder`, `example`) e montando chaves falsas de teste por concatenação; (4) relatórios `docs/*/evals/eval-*.md` imutáveis (1 commit, sem modificação não commitada, SHA alcançável via merge commit, cabeçalhos e blocos `**Evidence**` do template `docs/_templates/eval-report.md`).
   - Persistência autoritativa em `var/esteira.db` (`ADR-003`), sem transações abertas durante `await`.
 - **Experience**:
   - `./scripts/up.sh` executa `uv sync`, sobe `nimbus-sistemas` (`:8100`), `nimbus-diretorio` (`:8765/mcp`) e `esteira-api` (`:${API_PORT:-8000}`) e confirma health-check; `./scripts/down.sh` encerra de forma limpa via PIDs em `var/run/`.
@@ -74,7 +74,7 @@ No processo manual da Nimbus, admissões e desligamentos são lentos, sujeitos a
   - Tentativa de inserir segunda pendência `aberta` no mesmo `pedido_id` falha no índice único parcial do SQLite.
   - Resposta `{"texto": "..."}` ou `{"aprovado": "false"}` / `{"aprovado": "yes"}` em pendência `aprovacao` retorna `422` sem consumir a pendência; `pedido_id` inexistente retorna `404`; `pendencia_id` repetida ou cancelada retorna `409`.
   - Arquivo novo não rastreado em `dados/`, `nimbus/` ou `testes/` faz `scripts/check_guards.py` sair com código `≠ 0`.
-  - Chave simulada `AIza...` em qualquer arquivo rastreado faz `scripts/check_guards.py` sair com código `≠ 0`.
+  - Chave falsa completa (montada por concatenação em `tests/`) em qualquer arquivo rastreado faz `scripts/check_guards.py` sair com código `≠ 0`, enquanto placeholders documentais (`GOOGLE_API_KEY=sua_chave`) passam sem falso positivo.
 
 ### F01. Motor Determinístico de Política e Clientes HTTP Idempotentes
 - **Consumes**:
@@ -101,18 +101,19 @@ No processo manual da Nimbus, admissões e desligamentos são lentos, sujeitos a
   - `F01: esteira/politica.py (gerar_email)`
 - **Provides**:
   - `esteira/diretorio.py`: factory de `McpToolset` (Streamable HTTP em `:8765/mcp`), cliente MCP para guarda determinística (`listar_times`, `consultar_time`, `listar_cargos`, `consultar_colaborador`) gravando `mcp_validacao_codigo` na trilha, e validação textual explícita de `nivel` no texto do RH (`jr`/`júnior`/`junior`, `pl`/`plena`/`pleno`, `sr`/`sênior`/`senior`) (usado por F03, F04, F05, F06).
-  - `esteira/plugins.py` (parte inicial): `ModelRetryPlugin` (máximo de 2 retentativas / 3 tentativas totais; zero retry em cota diária esgotada / `429` quota / `400`/`401`/`403`) + `AuditPlugin` mínimo capturando `mcp_tool_agente` (expandido/consolidado em `F06`) (usado por F03, F06).
+  - `esteira/plugins.py` (parte inicial): `ModelRetryPlugin` (máximo de 2 retentativas / 3 tentativas totais; no `429` por minuto aguarda o atraso indicado pela API e retenta; no `429` de cota diária esgotada ou `400`/`401`/`403` falha na hora com zero retry) + `AuditPlugin` mínimo capturando `mcp_tool_agente` (expandido/consolidado em `F06`) (usado por F03, F06).
   - `esteira/agente.py`: `Agent` ADK (`output_schema=ExtracaoPedido`, `McpToolset`, `GEMINI_MODEL`) + acumulador multi-turno `dado_faltante` (usado por F03).
 - **Capabilities**:
   - `R01` (`ADR-001`, `ADR-004`): extrai `tipo` (`admissao` | `desligamento`), `pessoa` e, na admissão, `time`, `cargo` e `nivel`. Confere existência de `time`/`cargo`/`nivel` (admissão) e de colaborador ativo (desligamento, usando `gerar_email` de `F01`) via servidor MCP — jamais lendo `dados/diretorio.json`.
-  - Grounding textual de `nivel`: se nenhuma variação de `nivel` aparecer no conjunto das mensagens do RH (texto inicial + respostas `dado_faltante`), trata o campo como ausente mesmo que o modelo tenha retornado valor válido no MCP.
+  - Grounding textual de `nivel`: usa correspondência de **palavra inteira** (`\b`) ignorando tratamentos honoríficos como `"Sr."` / `"Sr"` / `"Sra."` antes de nome próprio (evitando que `"Admissão do Sr. Rodrigo"` case `senior`). Se nenhuma menção válida de `nivel` restar no conjunto das mensagens do RH (texto inicial + respostas `dado_faltante`), trata o campo como ausente mesmo que o modelo tenha retornado valor válido no MCP.
   - Pré-requisito inicial de `F02`: gate precoce testando `google-adk==2.2.0` + `output_schema` + `McpToolset` com o modelo candidato (`gemini-3.8-flash` / `gemini-4-hydrogen`, medindo latência e avaliando `low` no Hydrogen) usando `GOOGLE_API_KEY`.
 - **Experience**:
   - Pedido completo extrai objeto estruturado e libera entrada no `Workflow`; pedido incompleto ou com valor inválido (ex.: `"Jurídico"`) persiste pendência `dado_faltante` e mantém `situacao = "aguardando_resposta"` com zero escrita nos 4 sistemas.
   - `pedido_id` é gerado antes da primeira chamada ao `Agent` e propagado via `ContextVar` para `AuditPlugin` e `ModelRetryPlugin`.
 - **Error Handling**:
   - Resposta vazia ou malformada após tool call MCP: `ModelRetryPlugin` realiza até 2 retentativas (3 chamadas totais) com nudge e registra `modelo_retry`.
-  - Cota diária esgotada (`429` / `RESOURCE_EXHAUSTED`) ou `400`/`401`/`403`: falha imediata sem retentativa (`modelo_erro`).
+  - `429` por minuto (RPM/TPM com `RetryInfo` / `retry-after`): aguarda o intervalo indicado pela API e tenta novamente (respeitando o teto de 2 retentativas e registrando `modelo_retry`).
+  - `429` de cota diária esgotada (`PerDay` / daily quota) ou `400`/`401`/`403`: falha imediata sem retentativa (`modelo_erro`).
   - Falha permanente do modelo em `POST /pedidos`: grava `pedido_falhou`, persiste `situacao = "falhou"` e `pendencia = null`.
   - Falha permanente do modelo em `POST /pedidos/{id}/respostas` (`dado_faltante`): reabre a pendência (`status = 'aberta'`), grava `pendencia_reaberta` e responde HTTP `503`.
 
@@ -212,7 +213,7 @@ Conforme o enunciado oficial (`descricao.md`), não fazem parte desta entrega:
 | 1 | `F00` — Harness, Pin ADK 2.2.0, SQLite Completo e Guards Mecânicos | 1 | `None` |
 | 2 | `F01` — Motor Determinístico de Política e Clientes HTTP Idempotentes | 1 | `F00` |
 | 3 | `F02` — Cliente MCP do Diretório, Agente Extrator e Clarificação do RH | 1 | `F00`, `F01` |
-| 4 | `F03` — Workflow ADK de Admissão Paralela, Falha Não Abortante e Rotas de Pedidos | 1 | `F01`, `F02` |
+| 4 | `F03` — Workflow ADK de Admissão Paralela, Falha Não Abortante e Rotas de Pedidos | 1 | `F00`, `F01`, `F02` |
 | 5 | `F04` — Aprovação Humana Sensível (`RequestInput`), Restart e Controle `409`/`422` | 1 | `F03` |
 | 6 | `F05` — Desligamento Paralelo sem Sobra | 1 | `F03` |
 | 7 | `F06` — Plugin ADK de Auditoria, Rota `/trilha` Consolidada e Bateria E2E (Passos 1–12) | 1 | `F02`, `F03`, `F04`, `F05` |
@@ -242,6 +243,7 @@ Conforme o enunciado oficial (`descricao.md`), não fazem parte desta entrega:
 graph TD
     F00["F00: Harness, SQLite e Guards"] --> F01["F01: Politica e Clientes HTTP"]
     F00 --> F02["F02: MCP, Agente e Clarificacao RH"]
+    F00 --> F03["F03: Workflow Paralelo e API"]
     F01 --> F02
     F01 --> F03["F03: Workflow Paralelo e API"]
     F02 --> F03
@@ -259,9 +261,9 @@ Cobertura completa de **`R01`–`R08`**, **`G1`–`G5`**, **12 passos do Fluxo d
 
 ### F00. Harness, Pin ADK 2.2.0, SQLite Completo e Guards Mecânicos
 - [ ] `uv sync` instala o projeto sem erro com versão exata `==2.X.Y` (`X >= 2`) de `google-adk` fixada em `pyproject.toml` (recusando curinga `2.*` ou faixa `>=`) *(CA 1; Passos 1 e 12)*.
-- [ ] `./scripts/up.sh` sobe a API em `http://localhost:8000` junto com `nimbus-sistemas` (`:8100`) e `nimbus-diretorio` (`:8765/mcp`), e `./scripts/down.sh` encerra de forma limpa e repetível *(CA 2; Passo 1)*.
+- [ ] `./scripts/up.sh` sobe a API em `http://localhost:8000` junto com `nimbus-sistemas` (`:8100`) e `nimbus-diretorio` (`:8765/mcp`), e `./scripts/down.sh` encerra de forma limpa e repetível (a validação oficial de subir tudo apenas pelos comandos escritos no `README.md` é fechada em `F06`) *(Passo 1)*.
 - [ ] `scripts/check_guards.py` falha se houver modificação **ou arquivo novo não rastreado** em `dados/`, `nimbus/` ou `testes/` (`git diff 9acdff9` + `git status --porcelain`) *(CA 3; Passo 12; `ADR-005`)*.
-- [ ] `scripts/check_guards.py` falha se `.env` estiver rastreado, se qualquer arquivo em `git ls-files` contiver chave `AIza...` ou `GOOGLE_API_KEY=` preenchida, se qualquer `.py` em `esteira/`, `tests/` ou `scripts/` importar `nimbus` (via AST) ou ler `diretorio.json` diretamente, ou se relatório `eval-*.md` tiver alteração não commitada, mais de 1 commit, SHA ausente ou bloco `**Evidence**` vazio *(CA 4, CA 9, CA 11; Passo 12; `ADR-005`)*.
+- [ ] `scripts/check_guards.py` falha se `.env` estiver rastreado, se qualquer arquivo em `git ls-files` contiver chave no formato completo (ex.: `AIza[0-9A-Za-z_-]{35}`, com chaves falsas de teste montadas por concatenação e placeholders conhecidos como `sua_chave` permitidos), se qualquer `.py` em `esteira/`, `tests/` ou `scripts/` importar `nimbus` (via AST) ou ler `diretorio.json` diretamente, ou se relatório `eval-*.md` tiver alteração não commitada, mais de 1 commit, SHA ausente ou bloco `**Evidence**` vazio *(CA 4, CA 9, CA 11; Passo 12; `ADR-005`)*.
 - [ ] `esteira/db.py` impõe índice único parcial `ux_pendencias_aberta_por_pedido`, `PRAGMA busy_timeout = 5000`, `WAL`, ordem fixa `404 → 409 → 422` (`StrictBool` em `aprovado`) `→ UPDATE` atômico e ordenação de `trilha` por `id ASC` *(`R04`, `R08`, `ADR-003`)*.
 
 ### F01. Motor Determinístico de Política e Clientes HTTP Idempotentes
@@ -274,8 +276,8 @@ Cobertura completa de **`R01`–`R08`**, **`G1`–`G5`**, **12 passos do Fluxo d
 - [ ] Gate precoce de compatibilidade `google-adk==2.2.0` + `output_schema` + `McpToolset` com o modelo candidato (`gemini-3.8-flash` / `gemini-4-hydrogen`, medindo latência e avaliando `low` no Hydrogen) executado com `GOOGLE_API_KEY` real *(`ADR-004`)*.
 - [ ] Pedido completo vira pedido estruturado válido via MCP e conclui sem pendência; pedido sem time (ou com `nivel` omitido onde o modelo alucina `pleno`) gera pendência `dado_faltante` e cria **zero** acessos antes da resposta *(CA 5, CA 6; `R01`; Passos 2 e 3)*.
 - [ ] Time/cargo/nível inexistente no diretório (ex.: `"Jurídico"`) gera nova pergunta `dado_faltante` em vez de chute e cria zero acessos *(CA 7; `R01`; Passo 4)*.
-- [ ] Variações textuais de nível (`"sr"`, `"sênior"`, `"jr"`, `"plena"`) são aceitas quando válidas no MCP; toda consulta MCP aparece em `var/diretorio-consultas.log` sem nenhuma leitura direta de `dados/diretorio.json` *(CA 8, CA 9; `R01`; Passos 11 e 12)*.
-- [ ] `ModelRetryPlugin` faz no máximo 2 retentativas (3 chamadas totais) em resposta vazia pós-tool e **zero** retentativas em `429` de cota diária esgotada / `400`; falha definitiva em `POST /pedidos` devolve `situacao = "falhou"` e em `POST /respostas` (`dado_faltante`) reabre a pendência (`status = 'aberta'`) e responde HTTP `503` *(`R01`, `R08`, `ADR-003`, `ADR-004`)*.
+- [ ] Variações textuais de nível (`"sr"`, `"sênior"`, `"jr"`, `"plena"`) em **palavra inteira** são aceitas quando válidas no MCP, mas `"Admissão do Sr. Rodrigo Salles"` (sem nível explícito, mesmo se o stub do LLM retornar `senior`) **ignora o tratamento `"Sr."`** e gera pendência `dado_faltante`; toda consulta MCP aparece em `var/diretorio-consultas.log` sem leitura direta de `dados/diretorio.json` *(CA 8, CA 9; `R01`; Passos 11 e 12)*.
+- [ ] `ModelRetryPlugin` faz no máximo 2 retentativas (3 chamadas totais) em resposta vazia pós-tool e no `429` por minuto (aguardando o atraso indicado pela API), e **zero** retentativas em `429` de cota diária esgotada / `400`; falha definitiva em `POST /pedidos` devolve `situacao = "falhou"` e em `POST /respostas` (`dado_faltante`) reabre a pendência (`status = 'aberta'`) e responde HTTP `503` *(`R01`, `R08`, `ADR-003`, `ADR-004`)*.
 
 ### F03. Workflow ADK de Admissão Paralela, Falha Não Abortante e Rotas de Pedidos
 - [ ] `POST /pedidos` (`201`), `POST /pedidos/{id}/respostas` (`200` | `409` | `404` | `422` | `503`) e `GET /pedidos/{id}` (`200` | `404`) retornam sempre o envelope exato de 5 campos (`pedido_id`, `situacao`, `pendencia`, `pedido`, `acessos`) *(CA 26; `R08`; Passos 2 a 11)*.
@@ -283,6 +285,7 @@ Cobertura completa de **`R01`–`R08`**, **`G1`–`G5`**, **12 passos do Fluxo d
 - [ ] No fluxo do Rodrigo Salles (sem time → `"Jurídico"` → `"Dados"`), `uv run nimbus-verificar --pessoa rodrigo.salles@nimbus.dev --time dados --cargo analista-de-produto --nivel pleno` sai com código `0` *(CA 6, CA 7, CA 10; `R01`, `G1`; Passos 3 e 4)*.
 - [ ] Na admissão da Renata Duarte sob `chat: indisponivel (3)` e `nuvem: grava_e_falha (1)`, o pedido conclui, `nimbus-verificar` sai com código `0`, `GET /admin/estado` mostra 1 registro por canal e 1 atribuição por papel, e **zero** chamadas em `GET /admin/registro` têm `efeito == "duplicado"` *(CA 10, CA 17, CA 18, CA 19; `R05`/`G3`; Passo 8)*.
 - [ ] Em falha terminal de ramo base (`ok: false`), os ramos irmãos concluem e gravam na trilha, o `JoinNode` dispara, `situacao == "falhou"`, `pendencia == null` e nenhuma linha em `pendencias` fica `aberta` (`status = 'cancelada'`); reinício da API com `dado_faltante` aberta preserva a pendência e conclui ao responder *(`ADR-002`, `ADR-003`)*.
+- [ ] Teste antecipado do grafo `Workflow` em `esteira/workflow.py` comprova pausa parcial (`RequestInput`) + reinício do `Runner`/`SqliteSessionService` com aprovação (`aprovado=True`, zero reexecução dos nós base), recusa (`aprovado=False`, convergência em `desfecho_gestor` e `join_final` único sem nó órfão) e erro em ramo paralelo (`ok: false`) sem cancelar tarefas irmãs *(`ADR-001`, `ADR-002`)*.
 
 ### F04. Aprovação Humana Sensível (`RequestInput`), Restart e Controle `409`/`422`
 - [ ] Na admissão da Beatriz Nunes (`plataforma`, `engenheiro-de-software`, `senior`), `situacao == "aguardando_resposta"`, `pendencia.tipo == "aprovacao"` identifica `Sofia Arantes` como gestora e os acessos sensíveis, os não sensíveis já existem e `github: infraestrutura` / `nuvem: deploy-producao` ainda não existem *(CA 12, CA 13; `R04`/`G2`; Passo 5)*.
@@ -299,11 +302,12 @@ Cobertura completa de **`R01`–`R08`**, **`G1`–`G5`**, **12 passos do Fluxo d
 ### F06. Plugin ADK de Auditoria, Rota `/trilha` Consolidada e Bateria E2E (Passos 1–12)
 - [ ] `GET /pedidos/{id}/trilha` do pedido do Tiago (pós-restart) retorna lista ordenada por `id ASC` com `horario`, `etapa` e `detalhe`, trazendo `pedido_id` desde a primeira chamada `mcp_tool_agente`, pedido estruturado, decisão do gestor e cada chamada aos sistemas com resultado, sem duplicação entre `AuditPlugin`, `diretorio.py` e `sistemas.py` *(CA 24, CA 25; `R08`, `ADR-004`; Passo 11)*.
 - [ ] `var/diretorio-consultas.log` contém as consultas MCP realizadas durante o fluxo completo *(CA 8; `R01`; Passo 11)*.
-- [ ] Todos os 12 passos do Fluxo do Avaliador passam em `scripts/e2e/steps/60-fluxo-avaliador.sh` usando o modelo exato de `.env.example`, e `README.md` final contém as seções `Arquitetura`, `Garantias` e `Como rodar` apontando arquivos e trechos existentes *(CA 27; Passo 12)*.
+- [ ] Todos os 12 passos do Fluxo do Avaliador passam em `scripts/e2e/steps/60-fluxo-avaliador.sh` usando o modelo exato de `.env.example`; os comandos documentados no **`README.md`** sobem sozinhos os serviços da Nimbus e a API em `http://localhost:8000` (sem depender de `up.sh`), e o `README.md` final contém as seções `Arquitetura`, `Garantias` e `Como rodar` apontando arquivos e trechos existentes *(CA 2, CA 27; Passos 1 e 12)*.
 
 ### Cross-Feature Integration (1+ critério por aresta do grafo na Seção 8)
 - [ ] **`F00 → F01`**: `esteira/sistemas.py` usa `NIMBUS_HTTP_READ_TIMEOUT_S`/`NIMBUS_RETRY_DEADLINE_S` de `F00` (`esteira/config.py`) e grava cada tentativa `chamada_sistema` na tabela `trilha` de `F00` (`esteira/db.py`), com `scripts/check_guards.py` verde.
 - [ ] **`F00 → F02`**: `esteira/diretorio.py` e `esteira/plugins.py` usam `NIMBUS_DIRETORIO_MCP_URL` e `GEMINI_MODEL` de `F00` e gravam `mcp_validacao_codigo`/`mcp_tool_agente`/`modelo_retry` na tabela `trilha` de `F00` sem `database is locked`.
+- [ ] **`F00 → F03`**: `esteira/api.py` (completo) e `esteira/workflow.py` consomem `esteira/config.py` (`ADK_SESSION_DB_PATH`, `API_PORT`), `esteira/modelos.py` (envelope de 5 campos e `StrictBool`) e `esteira/db.py` (`404 → 409 → 422 → UPDATE` atômico, índice único parcial e `trilha` ordenada por `id ASC`), evoluindo o skeleton FastAPI de `F00`.
 - [ ] **`F01 → F02`**: na validação de desligamento via MCP, `esteira/diretorio.py` deriva o e-mail usando `gerar_email` de `F01` (`esteira/politica.py`) mantendo a mesma regra `<primeiro>.<ultimo>@nimbus.dev` usada no provisionamento.
 - [ ] **`F01 → F03`**: o nó `calcular_plano_acessos` e os 4 nós paralelos em `esteira/workflow.py` consomem `calcular_plano_acessos` e os clientes idempotentes de `F01`, produzindo intervalos sobrepostos (`G4`) e zero duplicidade (`G3`).
 - [ ] **`F02 → F03`**: `POST /pedidos` gera `pedido_id` antes de chamar `esteira/agente.py`, só dispara `esteira/workflow.py` quando `F02` retorna pedido completo e válido no MCP (com grounding textual de `nivel`), e reabre pendência `dado_faltante` com HTTP `503` se `F02` falhar após o consumo.

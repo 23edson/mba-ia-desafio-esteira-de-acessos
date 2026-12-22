@@ -27,7 +27,7 @@ Os quatro guards mecânicos em `scripts/check_guards.py` (proposto) bloqueiam qu
 3. **Versão exata do ADK e varredura global de segredos**:
    - `[project].dependencies` em `pyproject.toml` não declarar `google-adk` com **versão exata `==2.X.Y`** (regex `^google-adk==2\.(\d+)\.(\d+)$` com `X >= 2`, recusando curingas como `2.*` ou faixas `>=`/`~=`);
    - `.env` (ou qualquer `.env.*` diferente de `.env.example`) estiver rastreado em `git ls-files`;
-   - **qualquer arquivo rastreado pelo Git** (`git ls-files`, não apenas `.env.example`) contiver padrão de chave real (ex.: `AIza[0-9A-Za-z_-]{30,}` ou atribuição `GOOGLE_API_KEY=` com valor não vazio/placeholder).
+   - **qualquer arquivo rastreado pelo Git** (`git ls-files`, não apenas `.env.example`) contiver padrão completo de chave de API (ex.: `AIza[0-9A-Za-z_-]{35}` — conferindo antes se o prefixo real da chave usada difere) ou atribuição `GOOGLE_API_KEY=` com valor que não seja vazio nem placeholder conhecido (`sua_chave`, `your_api_key`, `<...>`, `placeholder`, `example`). Chaves falsas usadas em `tests/` são sempre montadas por concatenação.
 4. **Imutabilidade e evidência verificável dos relatórios SDD**:
    - qualquer `docs/*/evals/eval-*.md` tiver alteração não commitada (`git status --porcelain -- docs/*/evals/`), mais de `1` commit no `git log` ou `**Commit:**` ausente/inalcançável via `git cat-file -e` (razão pela qual **apenas merge commits** são permitidos na `main`, proibindo squash e rebase merge);
    - faltar qualquer cabeçalho obrigatório de `docs/_templates/eval-report.md` (`**Date:**`, `**Commit:**`, `**Tool:**`, `**Model:**`, `**Isolation:**`, `**Overall:**`);
@@ -75,7 +75,7 @@ Os quatro guards mecânicos em `scripts/check_guards.py` (proposto) bloqueiam qu
   1. Arquivo modificado **e** arquivo novo não rastreado em `dados/`, `nimbus/` ou `testes/`.
   2. `import nimbus`, `from nimbus import ...` e `importlib.import_module("nimbus")` em `.py` de `esteira/`, `tests/` e `scripts/`, **sem** acusar falso positivo em comentário/docstring ou em `.md`.
   3. `google-adk==2.*` (curinga), `google-adk>=2.2.0` e `google-adk==2.1.0` falhando; `google-adk==2.2.0` passando.
-  4. Chave falsa no padrão `AIza...` em um arquivo de código rastreado qualquer (fora de `.env.example`) e `.env` rastreado falhando.
+  4. Chave falsa no formato completo (montada por concatenação em `tests/test_f00_guards.py`, proposto) gravada em repositório temporário fora de `.env.example` e `.env` rastreado falhando; `GOOGLE_API_KEY=sua_chave` em Markdown passando.
   5. Relatório `eval-*.md` editado sem commit, editado em 2º commit, citando SHA inexistente ou com item sem bloco `**Evidence**` preenchido falhando.
 
 ## Questões em aberto
