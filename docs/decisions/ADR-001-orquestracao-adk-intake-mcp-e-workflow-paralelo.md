@@ -73,6 +73,9 @@ No grafo `Workflow` (`esteira/workflow.py`, proposto — validado empiricamente 
   OK [5/5] falha_ramo_base: irmaos concluiram, join_base disparou, registrar_base_parcial sinalizou falhou e interrupt_residual_sessao=True
   ADR001_SPIKE_ALL_PASSED
   ```
+  - **Coberto pelo spike (com `asyncio.sleep` em memória sobre `SqliteSessionService`)**: `admissao_sem_sensiveis`, pausa parcial com `RequestInput` em ramo irmão, reinício de instância `Runner`/`SqliteSessionService` sem reexecutar nós base (`aprovado=True`), recusa convergindo em `desfecho_gestor` + `join_final` único (`aprovado=False`), `desligamento` em paralelo sem gestor e erro em ramo paralelo base (`ok: false`) sem cancelar irmãos (`interrupt_residual_sessao=True`).
+  - **Não coberto pelo spike (risco em aberto até `F02`/`F03`/`F04`)**: chamadas HTTP reais contra `nimbus-sistemas` (`503`/`504`/`lento`), `Agent` + `output_schema` + `McpToolset` com Gemini real (`F02`), encerramento real de processo FastAPI via `Ctrl+C`, regras `409`/`422` em `var/esteira.db` e falha em ramo **sensível** pós-aprovação.
+  - **Por que está em `docs/decisions/spikes/`**: mantém a evidência versionada e autossuficiente junto à ADR sem misturar protótipo descartável com o código de produção (`esteira/`), a suíte oficial (`tests/`) ou o harness (`scripts/`).
 - **Clarificação multi-turno (`tests/test_f02_agente_mcp.py`, proposto)**: pedido sem time seguido de `"Jurídico"` e depois `"Dados"`, comprovando zero chamadas de escrita em `GET /admin/registro` durante as pendências `dado_faltante` e presença das consultas MCP em `var/diretorio-consultas.log`.
 - **Paralelismo, reinício, `409` e recusa (`tests/test_f03_workflow.py` e `tests/test_f04_aprovacao.py`, propostos)**:
   1. Verificar sobreposição temporal `[inicio, fim]` entre `email`, `github`, `chat` e `nuvem` em `GET /admin/registro` (`G4`), tanto na admissão quanto nas quatro revogações do desligamento (`tests/test_f05_desligamento.py`, proposto).
