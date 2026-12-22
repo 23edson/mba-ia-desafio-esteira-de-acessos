@@ -23,13 +23,13 @@
       "dependencies": [
         "F00"
       ],
-      "status": "implemented",
-      "cycles": 0,
+      "status": "done",
+      "cycles": 1,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F01-politica-sistemas/evals/eval-20261222T215610Z-be8dec2.md",
       "started_at": "2026-12-22T21:46:08Z",
-      "updated_at": "2026-12-22T21:49:25Z",
-      "completed_at": null
+      "updated_at": "2026-12-22T21:56:10Z",
+      "completed_at": "2026-12-22T21:56:10Z"
     },
     "F02": {
       "name": "Cliente MCP do Diretório, Agente Extrator e Clarificação do RH",
