@@ -17,7 +17,7 @@ Os quatro sistemas simulados em `nimbus/sistemas.py:170-306` tratam duplicidade 
 
 ## Decisão
 
-Decidimos implementar em `esteira/sistemas.py` (proposto) um protocolo HTTP assíncrono idempotente específico por recurso combinado com timeout de leitura amplo (`NIMBUS_HTTP_READ_TIMEOUT_S=120` em `.env.example:15-16`) e laço de retentativa baseado em prazo total de minutos (`NIMBUS_RETRY_DEADLINE_S=180`, 3 minutos, com backoff exponencial e jitter limitado a `0.25s..2.5s`), mantendo `RetryConfig` nos nós do ADK apenas como rede de segurança externa (atendendo `R05`, `R07`, `G3` e `G5`).
+Decidimos implementar em `esteira/sistemas.py` (proposto) um protocolo HTTP assíncrono idempotente específico por recurso combinado com timeout de leitura amplo (`NIMBUS_HTTP_READ_TIMEOUT_S=120` em `.env.example:15-16`) e laço de retentativa baseado em prazo total de minutos (`NIMBUS_RETRY_DEADLINE_S=180`, 3 minutos, com backoff exponencial e jitter limitado a `0.25s..2.5s`), mantendo `RetryConfig` nos nós do ADK apenas como rede de segurança externa (atendendo `R05`, `R07`, `G3` e `G5`). Se o prazo `NIMBUS_RETRY_DEADLINE_S` se esgotar sem sucesso, o cliente lança erro terminal de indisponibilidade que aborta o `Workflow` sem disparar `JoinNode`s subsequentes, levando a API a marcar o pedido como `situacao = "falhou"` com `pendencia = null` (conforme [ADR-001](./ADR-001-orquestracao-adk-intake-mcp-e-workflow-paralelo.md) e [ADR-003](./ADR-003-persistencia-sqlite-dual-e-controle-atomico-pendencias.md)).
 
 Regras por sistema em `esteira/sistemas.py` (proposto):
 - **E-mail (`nimbus/sistemas.py:170-190`)**: `POST /email/contas` trata `201` e `409` (`ja_existia`) como sucesso; `DELETE /email/contas/{email}` trata `204` e `404` como sucesso.
