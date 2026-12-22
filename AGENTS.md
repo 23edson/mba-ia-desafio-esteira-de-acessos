@@ -23,8 +23,12 @@ Porta de entrada para agentes de código neste repositório (`GEMINI.md` aponta 
 4. **Higiene de segredos e autossuficiência**: nenhuma chave versionada (`.env` fora do Git, `.env.example` versionado sem segredos) e zero caminhos absolutos locais ou dependências fora deste repositório.
 
 ## Decisões Arquiteturais (`docs/decisions/`)
-*(Registradas e validadas via `/decision` na Fase 0 antes da geração do PRD)*
-- Consulte sempre `docs/decisions/ADR-*.md` (`Status: Aceito`) antes de especificar (`/prd`, `/spec`) ou implementar (`/implement`).
+Consulte sempre as ADRs aceitas antes de especificar (`/prd`, `/spec`) ou implementar (`/implement`):
+- [ADR-001 — Orquestração ADK: Intake MCP e Workflow Paralelo com Pausa Parcial](./docs/decisions/ADR-001-orquestracao-adk-intake-mcp-e-workflow-paralelo.md) (`R01`, `G1`, `G2`, `G4`, `G5`)
+- [ADR-002 — Idempotência Estrita, Timeout Amplo e Retentativa por Prazo nos 4 Sistemas](./docs/decisions/ADR-002-idempotencia-estrita-e-retentativa-quatro-sistemas.md) (`R05`, `R07`, `G3`, `G5`)
+- [ADR-003 — Persistência Local Dual em SQLite e Controle Atômico de Pendências (409)](./docs/decisions/ADR-003-persistencia-sqlite-dual-e-controle-atomico-pendencias.md) (`R04`, `R08`, `G2`)
+- [ADR-004 — Trilha de Auditoria Híbrida (`BasePlugin` ADK + SQLite) e Modelos Gemini Ativos](./docs/decisions/ADR-004-trilha-auditoria-hibrida-e-resiliencia-modelo.md) (`R01`, `R08`)
+- [ADR-005 — Isolamento do Avaliador SDD, Relatórios Imutáveis e Guards Mecânicos](./docs/decisions/ADR-005-isolamento-avaliador-relatorios-imutaveis-e-guards.md) (`R01`, `R03`, `G1`, SDD)
 
 ## Harness (Ambiente, Gates e E2E — definidos em `F00`)
 - **Subir serviços Nimbus + API da esteira**: `./scripts/up.sh`
